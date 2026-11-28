@@ -49,12 +49,14 @@ namespace avp {
 #ifdef ESP32
   int16_t WiFiScanNetworks(bool async, bool show_hidden, bool passive, uint32_t max_ms_per_chan, uint8_t channel,
     const char *ssid, const uint8_t *bssid) {
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 5)
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    // 3.0.5+ zeroes the config itself; 3.0.1-3.0.4 still do not, but their scan bookkeeping differs
+    // from the 2.x copy below, so they get the core's call as it is.
     return WiFi.scanNetworks(async, show_hidden, passive, max_ms_per_chan, channel, ssid, bssid);
 #else
-    // WiFiScanClass::scanNetworks() with its wifi_scan_config_t zeroed (arduino-esp32 #10282, first
-    // released in 3.0.5). Left uninitialised, IDF reads stack bytes as scan_time.passive and
-    // home_chan_dwell_time: a connected all-channel scan on an ESP32-CAM took 6.3-7.6 s, 2.9 s zeroed.
+    // 2.x's WiFiScanClass::scanNetworks() with its wifi_scan_config_t zeroed, as arduino-esp32 #10282
+    // does from 3.0.5. Uninitialised, scan_time.passive and home_chan_dwell_time hold stack bytes, and
+    // both lengthen a scan: a connected all-channel scan on an ESP32-CAM took 6.3-7.6 s, 2.9 s zeroed.
     // Deriving reaches the core's protected scan state, so scanComplete(), SSID(i), ... and the core's
     // SCAN_DONE handler behave exactly as after its own call.
     struct Core : WiFiGenericClass, WiFiScanClass {

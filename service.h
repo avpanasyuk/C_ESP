@@ -21,9 +21,9 @@ namespace avp {
 
 #ifdef ESP32
   /**
-   * @brief WiFi.scanNetworks() with the scan config zeroed. Arduino-ESP32 before 3.0.5 leaves it
-   *        uninitialised, and the stack garbage read as passive and home-channel dwell times adds
-   *        3-5 s to every scan. On 3.0.5+ it is the core's own call. Use it for every ESP32 scan.
+   * @brief WiFi.scanNetworks() with the scan config zeroed. Arduino-ESP32 2.x leaves it
+   *        uninitialised, and the stack bytes in its passive and home-channel dwell times add
+   *        3-5 s to every scan. On 3.x it is the core's own call. Use it for every ESP32 scan.
    */
   int16_t WiFiScanNetworks(bool async = false, bool show_hidden = false, bool passive = false,
     uint32_t max_ms_per_chan = 300, uint8_t channel = 0, const char *ssid = nullptr, const uint8_t *bssid = nullptr);
