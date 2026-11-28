@@ -203,7 +203,7 @@ namespace avp {
 
   protected:
     static inline uint32_t ScanStart_ms;
-    /// A real scan takes ≤ 6 s (ESP32) / 2-4 s (ESP8266); one still running after this is wedged.
+    /// A real scan takes ~2.9 s (ESP32) / 2-4 s (ESP8266); one still running after this is wedged.
     static constexpr uint32_t ScanBudget_ms = 30UL * 1000;
     static inline IPAddress ip;
     static inline const char *Name;
@@ -384,9 +384,10 @@ namespace avp {
     } // scanNetworks
 
     /// WiFi.scanComplete() that waits for the radio. ESP32 core 2.x tests its own timeout
-    /// (20 x 300 ms = 6 s) before the done bit, and an all-channel scan in AP_STA takes ~6.2 s, so it
-    /// reports FAILED for every fallback scan (arduino-esp32 PR #8981 fixed the order in 3.x). A scan
-    /// that is waited for up to 15 s, 2.4x the AP_STA scan. After that the core's call reports FAILED and
+    /// (20 x 300 ms = 6 s) before the done bit (arduino-esp32 PR #8981 fixed the order in 3.x), so a
+    /// scan slower than 6 s reads FAILED while it runs. An all-channel scan takes 2.84 s in STA and in
+    /// AP_STA (ESP32-CAM bench, WiFiScanNetworks); this waits up to 15 s, a 5x margin that does not
+    /// lean on the core's 6 s. After that the core's call reports FAILED and
     /// clears its scanning flag, so the next scan can start: a scan started while the station dropped
     /// never got its done event on the bench. DONE wins over SCANNING, as in the core: _scanDone() sets
     /// DONE before it clears SCANNING.
