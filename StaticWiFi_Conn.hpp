@@ -379,7 +379,7 @@ namespace avp {
 #endif
 
 #ifdef ESP32
-      WiFi.scanNetworks(IsAsync, false, false, 300U, Channel, ssid_str);
+      WiFiScanNetworks(IsAsync, false, false, 300U, Channel, ssid_str);
 #endif
     } // scanNetworks
 

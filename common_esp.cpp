@@ -5,6 +5,8 @@
 #endif
 #ifdef ESP32
 #include "WiFi.h"
+#include <esp_arduino_version.h>
+#include <esp_wifi.h>
 #endif
 #include "C_General/General.hpp"
 #include "C_General/Error.hpp"
@@ -44,6 +46,55 @@ namespace avp {
     return out;
   } // GenerateHTML
   
+#ifdef ESP32
+  int16_t WiFiScanNetworks(bool async, bool show_hidden, bool passive, uint32_t max_ms_per_chan, uint8_t channel,
+    const char *ssid, const uint8_t *bssid) {
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 5)
+    return WiFi.scanNetworks(async, show_hidden, passive, max_ms_per_chan, channel, ssid, bssid);
+#else
+    // WiFiScanClass::scanNetworks() with its wifi_scan_config_t zeroed (arduino-esp32 #10282, first
+    // released in 3.0.5). Left uninitialised, IDF reads stack bytes as scan_time.passive and
+    // home_chan_dwell_time: a connected all-channel scan on an ESP32-CAM took 6.3-7.6 s, 2.9 s zeroed.
+    // Deriving reaches the core's protected scan state, so scanComplete(), SSID(i), ... and the core's
+    // SCAN_DONE handler behave exactly as after its own call.
+    struct Core : WiFiGenericClass, WiFiScanClass {
+      static int16_t Scan(bool async, bool show_hidden, bool passive, uint32_t max_ms_per_chan, uint8_t channel,
+        const char *ssid, const uint8_t *bssid) {
+        if(getStatusBits() & WIFI_SCANNING_BIT) return WIFI_SCAN_RUNNING;
+        _scanTimeout = max_ms_per_chan * 20;
+        _scanAsync = async;
+        WiFi.enableSTA(true);
+        WiFi.scanDelete();
+
+        wifi_scan_config_t config = {};
+        config.ssid = (uint8_t *)ssid;
+        config.bssid = (uint8_t *)bssid;
+        config.channel = channel;
+        config.show_hidden = show_hidden;
+        if(passive) {
+          config.scan_type = WIFI_SCAN_TYPE_PASSIVE;
+          config.scan_time.passive = max_ms_per_chan;
+        } else {
+          config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+          config.scan_time.active.min = 100;
+          config.scan_time.active.max = max_ms_per_chan;
+        }
+        if(esp_wifi_scan_start(&config, false) == ESP_OK) {
+          _scanStarted = millis();
+          if(!_scanStarted) ++_scanStarted; // 0 means "no scan" to scanComplete()
+          clearStatusBits(WIFI_SCAN_DONE_BIT);
+          setStatusBits(WIFI_SCANNING_BIT);
+          if(async) return WIFI_SCAN_RUNNING;
+          if(waitStatusBits(WIFI_SCAN_DONE_BIT, 10000)) return (int16_t)_scanCount;
+        }
+        return WIFI_SCAN_FAILED;
+      }
+    };
+    return Core::Scan(async, show_hidden, passive, max_ms_per_chan, channel, ssid, bssid);
+#endif
+  } // WiFiScanNetworks
+#endif
+
   /**
   * resets Channel if Scan fails
   */
@@ -79,7 +130,7 @@ namespace avp {
 #if defined(ESP8266)
     int n = WiFi.scanNetworks(false /*async*/, false /*show_hidden*/, 0 /*channel=any*/, (uint8_t *)SSID);
 #else
-    int n = WiFi.scanNetworks(false, false, false, 300U, 0, SSID, nullptr);
+    int n = WiFiScanNetworks(false, false, false, 300U, 0, SSID);
 #endif
     if(n < 1) { WiFi.scanDelete(); return false; }
     uint8_t bestIdx = 0;
@@ -114,7 +165,11 @@ namespace avp {
     static String WiFi_Around;
     WiFi_Around.reserve(512); // reserve buffer for response to avoid dynamic memory allocation
     // Scan for WiFi networks
+#ifdef ESP32
+    int n = WiFiScanNetworks(false, false);
+#else
     int n = WiFi.scanNetworks(false, false);
+#endif
     WiFi_Around.clear();
     WiFi_Around += "<table><tr><th>SSID</th><th>RSSI</th><th>Protected</th><th>BSSID</th></tr>";
     for(int i = 0; i < n; ++i) {

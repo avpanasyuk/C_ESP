@@ -19,6 +19,16 @@ namespace avp {
    */
   bool FindTheBestAPinScan(uint8_t &BestRSSI_i, int32_t &Channel);
 
+#ifdef ESP32
+  /**
+   * @brief WiFi.scanNetworks() with the scan config zeroed. Arduino-ESP32 before 3.0.5 leaves it
+   *        uninitialised, and the stack garbage read as passive and home-channel dwell times adds
+   *        3-5 s to every scan. On 3.0.5+ it is the core's own call. Use it for every ESP32 scan.
+   */
+  int16_t WiFiScanNetworks(bool async = false, bool show_hidden = false, bool passive = false,
+    uint32_t max_ms_per_chan = 300, uint8_t channel = 0, const char *ssid = nullptr, const uint8_t *bssid = nullptr);
+#endif
+
   /**
    * @brief Scan + select-strongest convenience wrapper for projects that don't
    *        use StaticWiFi_Conn. Blocks for the scan duration (~2 s).
