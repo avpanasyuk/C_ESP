@@ -99,6 +99,8 @@ namespace avp {
 #else
       0xFF;
 #endif
+    /// Level that lights LED_pin; Blinken drives the opposite one for "off".
+    static inline bool LED_OnLevel = LOW;
 
 #ifdef ESP32
     /// WiFi TX power as a wifi_power_t value (0.25 dBm units), applied after every WiFi.mode()
@@ -124,7 +126,7 @@ namespace avp {
       switch(ConnStatus) {
       case Status_t::BEFORE_BEGIN:
       case Status_t::IDLE:
-        avp::SetPin(LED_pin); // LED off
+        avp::WritePin(LED_pin, !LED_OnLevel); // LED off
         break;
       case Status_t::TRYING_TO_CONNECT:
         if(++Counter > 1) {
@@ -145,7 +147,7 @@ namespace avp {
         }
         break;
       case Status_t::CONNECTED:
-        avp::ClearPin(LED_pin); // LED on
+        avp::WritePin(LED_pin, LED_OnLevel); // LED on
         break;
       } // switch (Stat)
     } // Blinken
