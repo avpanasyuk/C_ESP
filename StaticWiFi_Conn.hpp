@@ -338,6 +338,12 @@ namespace avp {
         else if(error == OTA_END_ERROR) debug_puts("End Failed");
         OTA_IsInProgress = false;
       });
+#ifdef ESP32
+      // espota sends 1 KB and waits up to 10 s for the reply; the core aborts after 4 timeouts with
+      // no data. Its 1 s default lets one lost segment, retransmitted after a multi-second RTO,
+      // kill the upload ("Receive Failed"); 2.5 s spends espota's full 10 s.
+      ArduinoOTA.setTimeout(2500);
+#endif
       ArduinoOTA.begin();
 #endif
 
