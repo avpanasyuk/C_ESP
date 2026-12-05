@@ -99,7 +99,8 @@ namespace avp {
 #else
       0xFF;
 #endif
-    /// Level that lights LED_pin; Blinken drives the opposite one for "off".
+    /// Level that lights LED_pin; Blinken drives the opposite one for "off". Set it before begin()
+    /// starts Blinken's timer: the ISR reads it as a plain bool.
     static inline bool LED_OnLevel = LOW;
 
 #ifdef ESP32
@@ -122,6 +123,10 @@ namespace avp {
      */
     static void IRAM_ATTR Blinken() { // should be run once in 200 ms or so
       static int Counter = 0;
+#ifdef SOC_GPIO_PIN_COUNT
+      // No GPIO behind it: 0xFF, or an RGB LED_BUILTIN (the core encodes it as SOC_GPIO_PIN_COUNT + pin).
+      if(LED_pin >= SOC_GPIO_PIN_COUNT) return;
+#endif
 
       switch(ConnStatus) {
       case Status_t::BEFORE_BEGIN:
